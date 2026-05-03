@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>录音实时转写翻译</title>
+    <style>
+        :root {
+            --primary: #4A90D9;
+            --danger: #E74C3C;
+            --success: #27AE60;
+            --warning: #F39C12;
+            --bg: #F0F2F5;
+            --card-bg: #FFFFFF;
+            --text: #2C3E50;
+            --text-secondary: #7F8C8D;
+            --border: #E1E8ED;
+            --shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            min-height: 100dvh;
+            padding: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .header {
+            text-align: center;
+            padding: 8px 0 4px;
+        }
+
+        .header h1 {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--text);
+            letter-spacing: 0.5px;
+        }
+
+        .header p {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        /* 兼容性警告 */
+        .compat-warning {
+            display: none;
+            background: #FFF3CD;
+            border: 1px solid #FFC107;
+            border-radius: 12px;
+            padding: 12px 16px;
+            font-size: 13px;
+            color: #856404;
+            line-height: 1.5;
+        }
+
+        .compat-warning.show {
+            display: block;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 16px;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+            position: relative;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .card-header-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+
+        .icon-transcript {
+            background: #EBF5FB;
+            color: #2980B9;
+        }
+
+        .icon-translate {
+            background: #FEF9E7;
+            color: #D4AC0D;
+        }
+
+        .card-title {
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .card-subtitle {
+            font-size: 11px;
+            color: var(--text-secondary);
+            margin-top: 1px;
+        }
+
+        /* 清除按钮 */
+        .clear-btn {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 10px;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            background: white;
+            color: var(--text-secondary);
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+            -webkit-tap-highlight-color: transparent;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .clear-btn:active {
+            background: #F5F5F5;
+            transform: scale(0.95);
+        }
+
+        .clear-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .clear-btn .clear-icon {
+            font-size: 14px;
+            line-height: 1;
+        }
+
+        .card-content {
+            min-height: 60px;
+            max-height: 200px;
+            overflow-y: auto;
+            padding: 10px 12px;
+            background: #F8F9FA;
+            border-radius: 10px;
+            font-size: 14px;
+            line-height: 1.6;
+            color: #B0B0B0;
+            word-break: break-word;
+            transition: all 0.3s;
+            white-space: pre-wrap;
+            position: relative;
+        }
+
+        .card-content.active {
+            color: var(--text);
+            background: #F0F7FF;
+        }
+
+        .card-content::-webkit-scrollbar {
+            width: 3px;
+        }
+
+        .card-content::-webkit-scrollbar-thumb {
+            background: #D1D1D1;
+            border-radius: 2px;
+        }
+
+        /* 空状态提示 */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 60px;
+            color: #C0C0C0;
+            font-size: 13px;
+            text-align: center;
+            gap: 4px;
+        }
+
+        .empty-state .empty-icon {
+            font-size: 24px;
+            opacity: 0.5;
+        }
+
+        /* 全局清除按钮 */
+        .global-clear-bar {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            padding: 0 4px;
+        }
+
+        .global-clear-btn {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 8px 14px;
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            background: white;
+            color: var(--text-secondary);
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            -webkit-tap-highlight-color: transparent;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .global-clear-btn:active {
+            background: #F5F5F5;
+            transform: scale(0.96);
+        }
+
+        .global-clear-btn.clear-all {
+            color: var(--danger);
+            border-color: rgba(231, 76, 60, 0.3);
+        }
+
+        .global-clear-btn .btn-icon {
+            font-size: 15px;
+            line-height: 1;
+        }
+
+        /* 录音控制区 */
+        .record-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            padding: 20px 16px;
+        }
+
+        .settings-row {
+            display: flex;
+            gap: 8px;
+            width: 100%;
+            flex-wrap: wrap;
+        }
+
+        .setting-item {
+            flex: 1;
+            min-width: 120px;
+        }
+
+        .lang-label {
+            font-size: 10px;
+            color: var(--text-secondary);
+            margin-bottom: 3px;
+            display: block;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .lang-select {
+            width: 100%;
+            padding: 9px 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 13px;
+            background: white;
+            color: var(--text);
+            outline: none;
+            cursor: pointer;
+            -webkit-appearance: none;
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237F8C8D' stroke-width='2'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+            background-repeat: no-repeat;
+            background-position: right 8px center;
+            background-size: 14px;
+            padding-right: 28px;
+        }
+
+        .lang-select:disabled {
+            background-color: #F5F5F5;
+            color: #999;
+        }
+
+        /* 录音按钮 */
+        .record-btn-wrapper {
+            position: relative;
+            width: 90px;
+            height: 90px;
+        }
+
+        .record-btn {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            border: none;
+            background: var(--primary);
+            cursor: pointer;
+            position: relative;
+            z-index: 2;
+            transition: all 0.3s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1px;
+            box-shadow: 0 4px 16px rgba(74, 144, 217, 0.3);
+            -webkit-tap-highlight-color: transparent;
+            outline: none;
+            color: white;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        .record-btn:active {
+            transform: scale(0.93);
+        }
+
+        .record-btn.recording {
+            background: var(--danger);
+            box-shadow: 0 4px 20px rgba(231, 76, 60, 0.4);
+        }
+
+        .record-btn.recording::after {
+            content: '';
+            position: absolute;
+            top: -6px;
+            left: -6px;
+            right: -6px;
+            bottom: -6px;
+            border-radius: 50%;
+            border: 3px solid rgba(231, 76, 60, 0.3);
+            animation: ripple 1.5s ease-out infinite;
+            z-index: 1;
+        }
+
+        .record-btn.requesting {
+            background: var(--warning);
+            animation: pulse 1s ease-in-out infinite;
+        }
+
+        @keyframes ripple {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(1.3);
+                opacity: 0;
+            }
+        }
+
+        @keyframes pulse {
+            0%,
+            100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.05);
+            }
+        }
+
+        .record-btn-icon {
+            font-size: 28px;
+            line-height: 1;
+        }
+
+        .record-btn-text {
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+        }
+
+        /* 状态栏 */
+        .status-bar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: var(--text-secondary);
+            padding: 4px 10px;
+            border-radius: 16px;
+            background: #F8F9FA;
+            min-height: 28px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .status-dot.idle {
+            background: #BDC3C7;
+        }
+        .status-dot.requesting {
+            background: var(--warning);
+            animation: blink 0.8s infinite;
+        }
+        .status-dot.recording {
+            background: var(--danger);
+            animation: blink 0.6s infinite;
+        }
+        .status-dot.stopped {
+            background: var(--success);
+        }
+
+        @keyframes blink {
+            0%,
+            100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.3;
+            }
+        }
+
+        .status-text {
+            font-size: 12px;
+        }
+
+        /* 确认对话框 */
+        .confirm-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 150;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .confirm-overlay.show {
+            display: flex;
+        }
+
+        .confirm-dialog {
+            background: white;
+            border-radius: 16px;
+            padding: 24px 20px;
+            max-width: 300px;
+            width: 100%;
+            text-align: center;
+            animation: slideUp 0.3s ease-out;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(30px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .confirm-dialog h3 {
+            font-size: 16px;
+            margin-bottom: 8px;
+            color: var(--text);
+        }
+
+        .confirm-dialog p {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+            line-height: 1.5;
+        }
+
+        .confirm-dialog .confirm-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        .confirm-dialog .confirm-btn {
+            flex: 1;
+            padding: 11px;
+            border: none;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            -webkit-appearance: none;
+        }
+
+        .confirm-btn.cancel {
+            background: #E8E8E8;
+            color: var(--text);
+        }
+
+        .confirm-btn.danger {
+            background: var(--danger);
+            color: white;
+        }
+
+        .confirm-btn:active {
+            transform: scale(0.96);
+        }
+
+        /* 引导弹窗 */
+        .guide-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 100;
+            justify-content: center;
+            align-items: flex-end;
+            padding: 20px;
+            padding-bottom: 40px;
+        }
+
+        .guide-overlay.show {
+            display: flex;
+        }
+
+        .guide-dialog {
+            background: white;
+            border-radius: 20px;
+            padding: 24px 20px;
+            max-width: 360px;
+            width: 100%;
+            text-align: center;
+            animation: slideUp 0.3s ease-out;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+        }
+
+        .guide-dialog .dialog-icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+        }
+
+        .guide-dialog h3 {
+            font-size: 17px;
+            margin-bottom: 6px;
+            color: var(--text);
+        }
+
+        .guide-dialog p {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+            line-height: 1.5;
+        }
+
+        .guide-dialog .dialog-btn {
+            width: 100%;
+            padding: 13px;
+            border: none;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: white;
+            background: var(--primary);
+            -webkit-appearance: none;
+        }
+
+        .guide-dialog .dialog-btn:active {
+            transform: scale(0.97);
+            opacity: 0.9;
+        }
+
+        .guide-dialog .dialog-btn.secondary {
+            background: #E8E8E8;
+            color: var(--text);
+            margin-top: 8px;
+        }
+
+        /* Toast */
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 200;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .toast {
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 13px;
+            color: white;
+            text-align: center;
+            transform: translateY(-20px);
+            opacity: 0;
+            transition: all 0.3s;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+            max-width: 85vw;
+            word-break: break-word;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .toast.info {
+            background: #2C3E50;
+        }
+        .toast.error {
+            background: var(--danger);
+        }
+        .toast.success {
+            background: var(--success);
+        }
+        .toast.warning {
+            background: var(--warning);
+        }
+
+        @media (max-width: 380px) {
+            body {
+                padding: 8px;
+            }
+            .container {
+                gap: 8px;
+            }
+            .card {
+                padding: 12px;
+                border-radius: 12px;
+            }
+            .card-content {
+                min-height: 50px;
+                max-height: 140px;
+                font-size: 13px;
+            }
+            .record-btn {
+                width: 76px;
+                height: 76px;
+            }
+            .record-btn-icon {
+                font-size: 24px;
+            }
+            .settings-row {
+                gap: 6px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎙️ 语音转写翻译</h1>
+            <p>录音 → 转文字 → 实时翻译</p>
+        </div>
+
+        <!-- Safari兼容性提示 -->
+        <div class="compat-warning" id="compatWarning">
+            <span class="warn-icon">⚠️</span>
+            <span id="compatMessage"></span>
+        </div>
+
+        <!-- 全局清除按钮 -->
+        <div class="global-clear-bar" id="globalClearBar" style="display:none;">
+            <button class="global-clear-btn" id="clearTranscriptOnlyBtn">
+                <span class="btn-icon">🗑️</span> 清空转写
+            </button>
+            <button class="global-clear-btn" id="clearTranslationOnlyBtn">
+                <span class="btn-icon">🗑️</span> 清空翻译
+            </button>
+            <button class="global-clear-btn clear-all" id="clearAllBtn">
+                <span class="btn-icon">🧹</span> 全部清空
+            </button>
+        </div>
+
+        <!-- 实时转写 -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-header-left">
+                    <div class="card-icon icon-transcript">📝</div>
+                    <div>
+                        <div class="card-title">实时转写</div>
+                        <div class="card-subtitle">说话内容实时转文字</div>
+                    </div>
+                </div>
+                <button class="clear-btn" id="clearTranscriptBtn" disabled title="清除转写内容">
+                    <span class="clear-icon">✕</span> 清除
+                </button>
+            </div>
+            <div class="card-content" id="transcriptContent">
+                <div class="empty-state">
+                    <span class="empty-icon">🎤</span>
+                    <span>点击按钮开始录音</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 实时翻译 -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-header-left">
+                    <div class="card-icon icon-translate">🌐</div>
+                    <div>
+                        <div class="card-title">实时翻译</div>
+                        <div class="card-subtitle" id="translateDirection">中文 → English</div>
+                    </div>
+                </div>
+                <button class="clear-btn" id="clearTranslationBtn" disabled title="清除翻译内容">
+                    <span class="clear-icon">✕</span> 清除
+                </button>
+            </div>
+            <div class="card-content" id="translationContent">
+                <div class="empty-state">
+                    <span class="empty-icon">🌐</span>
+                    <span>等待识别结果</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 控制区 -->
+        <div class="card record-section">
+            <div style="width:100%;">
+                <div class="settings-row">
+                    <div class="setting-item">
+                        <span class="lang-label">识别语言</span>
+                        <select class="lang-select" id="sourceLang">
+                            <option value="zh-CN">中文（普通话）</option>
+                            <option value="en-US">English</option>
+                            <option value="ja-JP">日本語</option>
+                            <option value="ko-KR">한국어</option>
+                            <option value="fr-FR">Français</option>
+                        </select>
+                    </div>
+                    <div class="setting-item">
+                        <span class="lang-label">翻译目标</span>
+                        <select class="lang-select" id="targetLang">
+                            <option value="en">English</option>
+                            <option value="zh">中文</option>
+                            <option value="ja">日本語</option>
+                            <option value="ko">한국어</option>
+                            <option value="fr">Français</option>
+                            <option value="es">Español</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="record-btn-wrapper">
+                <button class="record-btn" id="recordBtn">
+                    <span class="record-btn-icon">🎤</span>
+                    <span class="record-btn-text">开始录音</span>
+                </button>
+            </div>
+
+            <div class="status-bar">
+                <span class="status-dot idle" id="statusDot"></span>
+                <span class="status-text" id="statusText">就绪</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 确认清空对话框 -->
+    <div class="confirm-overlay" id="confirmOverlay">
+        <div class="confirm-dialog">
+            <h3 id="confirmTitle">确认清空</h3>
+            <p id="confirmMessage">确定要清空所有转写和翻译内容吗？此操作不可撤销。</p>
+            <div class="confirm-buttons">
+                <button class="confirm-btn cancel" id="confirmCancelBtn">取消</button>
+                <button class="confirm-btn danger" id="confirmOkBtn">确认清空</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 引导弹窗 -->
+    <div class="guide-overlay" id="guideOverlay">
+        <div class="guide-dialog">
+            <div class="dialog-icon">🎤</div>
+            <h3 id="guideTitle">需要麦克风权限</h3>
+            <p id="guideMessage">请允许浏览器访问麦克风，用于语音识别和录音。</p>
+            <button class="dialog-btn" id="guidePrimaryBtn">允许访问</button>
+            <button class="dialog-btn secondary" id="guideSecondaryBtn">取消</button>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+    (function() {
+        // ==================== 浏览器检测 ====================
+        const ua = navigator.userAgent;
+        const isSafari = /^((?!chrome|android).)*safari/i.test(ua);
+        const isChrome = /chrome/i.test(ua) && !/edge/i.test(ua);
+        const isEdge = /edg/i.test(ua);
+        const isIOS = /iphone|ipad|ipod/i.test(ua);
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const hasSpeechAPI = !!SpeechRecognition;
+        const hasGetUserMedia = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+
+        console.log('🔍 浏览器:', isSafari ? 'Safari' : isChrome ? 'Chrome' : isEdge ? 'Edge' : '其他');
+        console.log('  Speech API:', hasSpeechAPI, '| getUserMedia:', hasGetUserMedia);
+
+        // ==================== DOM缓存 ====================
+        const dom = {};
+
+        function cacheDom() {
+            const ids = [
+                'recordBtn', 'statusDot', 'statusText',
+                'transcriptContent', 'translationContent',
+                'sourceLang', 'targetLang', 'translateDirection',
+                'compatWarning', 'compatMessage',
+                'guideOverlay', 'guideTitle', 'guideMessage',
+                'guidePrimaryBtn', 'guideSecondaryBtn',
+                'confirmOverlay', 'confirmTitle', 'confirmMessage',
+                'confirmCancelBtn', 'confirmOkBtn',
+                'clearTranscriptBtn', 'clearTranslationBtn',
+                'clearTranscriptOnlyBtn', 'clearTranslationOnlyBtn', 'clearAllBtn',
+                'globalClearBar',
+                'toastContainer'
+            ];
+            ids.forEach(id => { dom[id] = document.getElementById(id); });
+        }
+
+        // ==================== 状态 ====================
+        const state = {
+            isRecording: false,
+            isRequesting: false,
+            hasMicAccess: false,
+            recognition: null,
+            mediaRecorder: null,
+            audioStream: null,
+            audioChunks: [],
+            accumulatedText: '',
+            lastTranslated: '',
+            translationCache: new Map(),
+            translateTimer: null,
+            restartTimer: null,
+            restartAttempts: 0,
+            maxRestarts: 15,
+            // 待确认的回调
+            pendingConfirmCallback: null
+        };
+
+        // ==================== Toast ====================
+        function showToast(msg, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = msg;
+            dom.toastContainer.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => toast.classList.add('show'));
+            });
+
+            const dur = type === 'error' ? 4000 : 2000;
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 300);
+            }, dur);
+        }
+
+        // ==================== 清空功能 ====================
+        function clearTranscript(silent = false) {
+            state.accumulatedText = '';
+            dom.transcriptContent.innerHTML = `
+                        <div class="empty-state">
+                            <span class="empty-icon">🎤</span>
+                            <span>点击按钮开始录音</span>
+                        </div>`;
+            dom.transcriptContent.classList.remove('active');
+            updateClearButtons();
+            if (!silent) showToast('转写内容已清空', 'success');
+        }
+
+        function clearTranslation(silent = false) {
+            state.lastTranslated = '';
+            state.translationCache.clear();
+            dom.translationContent.innerHTML = `
+                        <div class="empty-state">
+                            <span class="empty-icon">🌐</span>
+                            <span>等待识别结果</span>
+                        </div>`;
+            dom.translationContent.classList.remove('active');
+            updateClearButtons();
+            if (!silent) showToast('翻译内容已清空', 'success');
+        }
+
+        function clearAll(silent = false) {
+            clearTranscript(true);
+            clearTranslation(true);
+            state.translationCache.clear();
+            updateClearButtons();
+            hideGlobalClearBar();
+            if (!silent) showToast('🧹 全部内容已清空', 'success');
+        }
+
+        function updateClearButtons() {
+            const hasTranscript = state.accumulatedText.length > 0;
+            const hasTranslation = dom.translationContent.textContent.trim() &&
+                !dom.translationContent.querySelector('.empty-state');
+
+            // 单个清空按钮
+            dom.clearTranscriptBtn.disabled = !hasTranscript;
+            dom.clearTranslationBtn.disabled = !hasTranslation;
+
+            // 全局清空栏
+            const showGlobal = hasTranscript || hasTranslation;
+            dom.globalClearBar.style.display = showGlobal ? 'flex' : 'none';
+        }
+
+        function hideGlobalClearBar() {
+            dom.globalClearBar.style.display = 'none';
+        }
+
+        // 确认对话框
+        function showConfirm(title, message, callback) {
+            dom.confirmTitle.textContent = title;
+            dom.confirmMessage.textContent = message;
+            state.pendingConfirmCallback = callback;
+            dom.confirmOverlay.classList.add('show');
+        }
+
+        function hideConfirm() {
+            dom.confirmOverlay.classList.remove('show');
+            state.pendingConfirmCallback = null;
+        }
+
+        // ==================== 状态更新 ====================
+        function setStatus(type, text) {
+            dom.statusDot.className = 'status-dot ' + type;
+            dom.statusText.textContent = text;
+        }
+
+        function updateUI() {
+            const btn = dom.recordBtn;
+            if (state.isRecording) {
+                btn.classList.add('recording');
+                btn.classList.remove('requesting');
+                btn.querySelector('.record-btn-icon').textContent = '⏹';
+                btn.querySelector('.record-btn-text').textContent = '停止';
+            } else {
+                btn.classList.remove('recording', 'requesting');
+                btn.querySelector('.record-btn-icon').textContent = '🎤';
+                btn.querySelector('.record-btn-text').textContent = '开始录音';
+            }
+            dom.sourceLang.disabled = state.isRecording;
+        }
+
+        function updateTranscript(text) {
+            if (text && text.trim()) {
+                dom.transcriptContent.textContent = text;
+                dom.transcriptContent.classList.add('active');
+                // 移除空状态样式
+                const emptyEl = dom.transcriptContent.querySelector('.empty-state');
+                if (emptyEl && text.trim()) {
+                    dom.transcriptContent.textContent = text;
+                }
+            }
+            updateClearButtons();
+        }
+
+        function updateTranslation(text) {
+            if (text && text.trim()) {
+                dom.translationContent.textContent = text;
+                dom.translationContent.classList.add('active');
+            }
+            updateClearButtons();
+        }
+
+        function updateLangDisplay() {
+            const s = dom.sourceLang.selectedOptions[0];
+            const t = dom.targetLang.selectedOptions[0];
+            const sn = s ? s.text.split('（')[0] : dom.sourceLang.value;
+            const tn = t ? t.text : dom.targetLang.value;
+            dom.translateDirection.textContent = sn + ' → ' + tn;
+        }
+
+        // ==================== 兼容性提示 ====================
+        function showCompatWarning() {
+            let msg = '';
+            if (isSafari && !hasSpeechAPI) {
+                msg = 'Safari不完全支持语音识别，建议使用Chrome或Edge浏览器获得最佳体验。';
+            } else if (isSafari && hasSpeechAPI) {
+                msg = 'Safari语音识别功能有限，建议使用Chrome浏览器。';
+            } else if (!hasSpeechAPI) {
+                msg = '当前浏览器不支持语音识别，请使用Chrome或Edge。';
+            }
+
+            if (msg) {
+                dom.compatMessage.textContent = msg;
+                dom.compatWarning.classList.add('show');
+            }
+        }
+
+        // ==================== 引导弹窗 ====================
+        function showGuide(title, message, primaryText, secondaryText) {
+            dom.guideTitle.textContent = title;
+            dom.guideMessage.textContent = message;
+            dom.guidePrimaryBtn.textContent = primaryText;
+            dom.guideSecondaryBtn.textContent = secondaryText || '取消';
+            dom.guideOverlay.classList.add('show');
+        }
+
+        function hideGuide() {
+            dom.guideOverlay.classList.remove('show');
+        }
+
+        // ==================== 语音识别 ====================
+        function initRecognition() {
+            if (state.recognition) {
+                state.recognition.lang = dom.sourceLang.value;
+                bindRecognitionEvents();
+                return true;
+            }
+
+            if (!SpeechRecognition) return false;
+
+            const rec = new SpeechRecognition();
+            rec.lang = dom.sourceLang.value;
+            rec.continuous = true;
+            rec.interimResults = true;
+            rec.maxAlternatives = 1;
+
+            state.recognition = rec;
+            bindRecognitionEvents();
+            return true;
+        }
+
+        function bindRecognitionEvents() {
+            const rec = state.recognition;
+            if (!rec) return;
+
+            rec.onresult = null;
+            rec.onerror = null;
+            rec.onend = null;
+
+            rec.onresult = (event) => {
+                state.restartAttempts = 0;
+                let interim = '';
+                let final = '';
+
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const r = event.results[i];
+                    if (r.isFinal) {
+                        final += r[0].transcript;
+                    } else {
+                        interim += r[0].transcript;
+                    }
+                }
+
+                if (final) state.accumulatedText += final;
+                const display = state.accumulatedText + interim;
+
+                if (display.trim()) {
+                    updateTranscript(display);
+                    setStatus('recording', '🎙️ 识别中...');
+                    debounceTranslate(display);
+                }
+            };
+
+            rec.onerror = (event) => {
+                console.warn('识别错误:', event.error);
+                const fatal = ['not-allowed', 'service-not-allowed', 'language-not-supported'];
+                if (fatal.includes(event.error)) {
+                    let m = '';
+                    if (event.error === 'not-allowed') m = '麦克风权限被拒绝';
+                    else if (event.error === 'language-not-supported') m = '不支持该语言，请更换';
+                    else m = '识别错误: ' + event.error;
+                    showToast('❌ ' + m, 'error');
+                    setStatus('idle', m);
+                    stopAll();
+                    return;
+                }
+
+                if (state.isRecording && state.restartAttempts < state.maxRestarts) {
+                    state.restartAttempts++;
+                    setStatus('recording', '自动恢复中...');
+                    clearTimeout(state.restartTimer);
+                    state.restartTimer = setTimeout(() => {
+                        if (state.isRecording) restartRecognition();
+                    }, 1000);
+                } else if (state.restartAttempts >= state.maxRestarts) {
+                    showToast('识别多次失败，请重试', 'warning');
+                    stopAll();
+                }
+            };
+
+            rec.onend = () => {
+                if (state.isRecording && state.restartAttempts < state.maxRestarts) {
+                    clearTimeout(state.restartTimer);
+                    state.restartTimer = setTimeout(() => {
+                        if (state.isRecording) restartRecognition();
+                    }, 200);
+                }
+            };
+        }
+
+        function restartRecognition() {
+            if (!state.recognition || !state.isRecording) return;
+            try {
+                state.recognition.start();
+                state.restartAttempts = 0;
+            } catch (e) {
+                if (e.name !== 'InvalidStateError') {
+                    console.error('重启失败:', e);
+                    state.restartAttempts++;
+                }
+            }
+        }
+
+        // ==================== 获取麦克风 ====================
+        async function requestMicrophone() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        sampleRate: 16000,
+                        channelCount: 1,
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true
+                    }
+                });
+
+                state.audioStream = stream;
+                state.hasMicAccess = true;
+                console.log('✅ 麦克风已获取');
+
+                const mimeType = isSafari ? 'audio/mp4' :
+                    (MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' :
+                        'audio/webm');
+
+                state.mediaRecorder = new MediaRecorder(stream, {
+                    mimeType: MediaRecorder.isTypeSupported(mimeType) ? mimeType : undefined,
+                    audioBitsPerSecond: 128000
+                });
+
+                state.mediaRecorder.ondataavailable = (e) => {
+                    if (e.data.size > 0) state.audioChunks.push(e.data);
+                };
+
+                state.mediaRecorder.onstop = () => {
+                    if (state.audioChunks.length) {
+                        const blob = new Blob(state.audioChunks, {
+                            type: state.mediaRecorder.mimeType || 'audio/webm'
+                        });
+                        console.log('📁 录音:', (blob.size / 1024).toFixed(1), 'KB');
+                        state.audioChunks = [];
+                    }
+                };
+
+                return true;
+            } catch (err) {
+                console.error('麦克风失败:', err.name, err.message);
+
+                if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+                    showToast('❌ 请在浏览器设置中允许麦克风访问', 'error');
+                } else if (err.name === 'NotFoundError') {
+                    showToast('❌ 未检测到麦克风设备', 'error');
+                } else if (err.name === 'NotReadableError') {
+                    showToast('❌ 麦克风被其他应用占用', 'error');
+                } else {
+                    showToast('❌ 麦克风访问失败', 'error');
+                }
+
+                return false;
+            }
+        }
+
+        // ==================== 开始录音 ====================
+        async function startAll() {
+            if (state.isRecording || state.isRequesting) return;
+
+            state.isRequesting = true;
+            dom.recordBtn.classList.add('requesting');
+            setStatus('requesting', '正在请求权限...');
+            dom.recordBtn.querySelector('.record-btn-text').textContent = '请求中';
+
+            const micOk = await requestMicrophone();
+
+            if (!micOk) {
+                state.isRequesting = false;
+                dom.recordBtn.classList.remove('requesting');
+                dom.recordBtn.querySelector('.record-btn-text').textContent = '开始录音';
+
+                if (hasSpeechAPI) {
+                    showToast('尝试使用内置语音识别...', 'warning');
+                    startRecognitionOnly();
+                } else {
+                    setStatus('idle', '无法访问麦克风');
+                }
+                return;
+            }
+
+            if (!initRecognition()) {
+                state.isRequesting = false;
+                dom.recordBtn.classList.remove('requesting');
+                dom.recordBtn.querySelector('.record-btn-text').textContent = '开始录音';
+                setStatus('idle', '语音识别不可用');
+                showToast('浏览器不支持语音识别', 'error');
+                return;
+            }
+
+            state.isRecording = true;
+            state.isRequesting = false;
+            state.restartAttempts = 0;
+            updateUI();
+
+            try {
+                await state.recognition.start();
+                console.log('✅ 语音识别已启动');
+            } catch (e) {
+                if (e.name === 'InvalidStateError') {
+                    state.recognition.stop();
+                    await new Promise(r => setTimeout(r, 200));
+                    await state.recognition.start();
+                } else {
+                    throw e;
+                }
+            }
+
+            if (state.mediaRecorder && state.mediaRecorder.state === 'inactive') {
+                state.audioChunks = [];
+                state.mediaRecorder.start(1000);
+                console.log('✅ 录音已启动');
+            }
+
+            setStatus('recording', '🎙️ 录音中...请说话');
+            showToast('🎙️ 开始录音', 'info');
+        }
+
+        function startRecognitionOnly() {
+            if (!initRecognition()) {
+                setStatus('idle', '语音识别不可用');
+                return;
+            }
+
+            state.isRecording = true;
+            state.restartAttempts = 0;
+            updateUI();
+
+            state.recognition.start()
+                .then(() => {
+                    console.log('✅ 仅语音识别已启动');
+                    setStatus('recording', '🎙️ 识别中...');
+                    showToast('使用内置语音识别', 'info');
+                })
+                .catch(e => {
+                    console.error('启动失败:', e);
+                    state.isRecording = false;
+                    updateUI();
+                    setStatus('idle', '启动失败');
+                });
+        }
+
+        // ==================== 停止 ====================
+        function stopAll() {
+            console.log('🛑 停止');
+            state.isRecording = false;
+            state.restartAttempts = 0;
+            clearTimeout(state.restartTimer);
+            clearTimeout(state.translateTimer);
+
+            if (state.recognition) {
+                try { state.recognition.stop(); } catch (e) {}
+            }
+
+            if (state.mediaRecorder && state.mediaRecorder.state === 'recording') {
+                state.mediaRecorder.stop();
+            }
+
+            if (state.audioStream) {
+                state.audioStream.getTracks().forEach(t => t.stop());
+                state.audioStream = null;
+                state.mediaRecorder = null;
+            }
+
+            updateUI();
+            setStatus('stopped', '✅ 已停止');
+            updateClearButtons();
+            showToast('✅ 录音已停止', 'success');
+        }
+
+        // ==================== 翻译 ====================
+        function debounceTranslate(text) {
+            clearTimeout(state.translateTimer);
+            state.translateTimer = setTimeout(() => translateText(text), 500);
+        }
+
+        async function translateText(text) {
+            if (!text || !text.trim()) return;
+            const t = text.trim();
+            if (t === state.lastTranslated) return;
+            state.lastTranslated = t;
+
+            if (state.translationCache.has(t)) {
+                updateTranslation(state.translationCache.get(t));
+                return;
+            }
+
+            const slMap = { 'zh-CN': 'zh', 'zh-TW': 'zh', 'en-US': 'en', 'ja-JP': 'ja', 'ko-KR': 'ko', 'fr-FR': 'fr' };
+            const sl = slMap[dom.sourceLang.value] || 'zh';
+            const tl = dom.targetLang.value;
+
+            if (sl === tl) {
+                updateTranslation(t + ' (同语言)');
+                state.translationCache.set(t, t);
+                return;
+            }
+
+            try {
+                const url =
+                    `https://api.mymemory.translated.net/get?q=${encodeURIComponent(t)}&langpair=${sl}|${tl}`;
+                const ctrl = new AbortController();
+                const to = setTimeout(() => ctrl.abort(), 8000);
+
+                const resp = await fetch(url, { signal: ctrl.signal });
+                clearTimeout(to);
+                const data = await resp.json();
+
+                const result = data.responseData?.translatedText || t;
+                updateTranslation(result);
+                state.translationCache.set(t, result);
+
+                if (state.translationCache.size > 80) {
+                    const first = state.translationCache.keys().next().value;
+                    state.translationCache.delete(first);
+                }
+            } catch (e) {
+                console.error('翻译失败:', e);
+                updateTranslation('[翻译失败，请检查网络]');
+            }
+        }
+
+        // ==================== 事件绑定 ====================
+        function bindEvents() {
+            // 录音按钮
+            dom.recordBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                handleRecordClick();
+            });
+
+            dom.recordBtn.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                handleRecordClick();
+            });
+
+            // 引导弹窗
+            dom.guidePrimaryBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                hideGuide();
+                startAll();
+            });
+
+            dom.guideSecondaryBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                hideGuide();
+                setStatus('idle', '已取消');
+            });
+
+            // 确认对话框
+            dom.confirmCancelBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                hideConfirm();
+            });
+
+            dom.confirmOkBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                if (state.pendingConfirmCallback) {
+                    state.pendingConfirmCallback();
+                }
+                hideConfirm();
+            });
+
+            // 单个清空按钮 - 转写
+            dom.clearTranscriptBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                if (!state.accumulatedText) return;
+                clearTranscript();
+            });
+
+            // 单个清空按钮 - 翻译
+            dom.clearTranslationBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                const hasContent = dom.translationContent.textContent.trim() &&
+                    !dom.translationContent.querySelector('.empty-state');
+                if (!hasContent) return;
+                clearTranslation();
+            });
+
+            // 全局清空 - 仅转写
+            dom.clearTranscriptOnlyBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                if (!state.accumulatedText) return;
+                clearTranscript();
+            });
+
+            // 全局清空 - 仅翻译
+            dom.clearTranslationOnlyBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                const hasContent = dom.translationContent.textContent.trim() &&
+                    !dom.translationContent.querySelector('.empty-state');
+                if (!hasContent) return;
+                clearTranslation();
+            });
+
+            // 全局清空 - 全部
+            dom.clearAllBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                const hasTranscript = state.accumulatedText.length > 0;
+                const hasTranslation = dom.translationContent.textContent.trim() &&
+                    !dom.translationContent.querySelector('.empty-state');
+
+                if (!hasTranscript && !hasTranslation) return;
+
+                showConfirm(
+                    '确认全部清空',
+                    '确定要清空所有转写和翻译内容吗？此操作不可撤销。',
+                    () => clearAll()
+                );
+            });
+
+            // 语言切换
+            dom.sourceLang.addEventListener('change', () => {
+                updateLangDisplay();
+                if (state.isRecording) {
+                    showToast('请先停止再切换语言', 'warning');
+                }
+            });
+
+            dom.targetLang.addEventListener('change', updateLangDisplay);
+        }
+
+        function handleRecordClick() {
+            if (state.isRequesting) return;
+
+            if (state.isRecording) {
+                stopAll();
+                return;
+            }
+
+            // 开始录音
+            if (!state.hasMicAccess && hasGetUserMedia) {
+                if (isSafari) {
+                    showGuide(
+                        '需要麦克风权限',
+                        '点击"允许访问"后，浏览器会弹出权限请求。请在弹窗中选择"允许"以启用录音功能。',
+                        '允许访问',
+                        '取消'
+                    );
+                } else {
+                    showGuide(
+                        '需要麦克风权限',
+                        '为了进行语音识别和录音，需要您允许浏览器访问麦克风。',
+                        '允许访问',
+                        '取消'
+                    );
+                }
+            } else if (!hasGetUserMedia && hasSpeechAPI) {
+                startRecognitionOnly();
+            } else if (!hasSpeechAPI) {
+                showToast('❌ 浏览器不支持语音识别', 'error');
+            } else {
+                startAll();
+            }
+        }
+
+        // ==================== 页面生命周期 ====================
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && state.isRecording) {
+                console.log('页面隐藏，停止录音');
+                stopAll();
+            }
+        });
+
+        window.addEventListener('beforeunload', () => {
+            if (state.isRecording) stopAll();
+        });
+
+        // ==================== 初始化 ====================
+        function init() {
+            cacheDom();
+            bindEvents();
+            showCompatWarning();
+            updateLangDisplay();
+            updateClearButtons();
+
+            if (isIOS) {
+                document.addEventListener('touchstart', function warmUp() {
+                    const ctx = new(window.AudioContext || window.webkitAudioContext)();
+                    ctx.resume();
+                    document.removeEventListener('touchstart', warmUp);
+                }, { once: true });
+            }
+
+            console.log('✅ Demo已就绪');
+            console.log('📋 功能：录音 | 转写 | 翻译 | 清除');
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    })();
+    </script>
+</body>
+</html>
